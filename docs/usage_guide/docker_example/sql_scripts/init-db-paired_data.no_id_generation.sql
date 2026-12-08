@@ -42,11 +42,11 @@ CREATE TABLE IF NOT EXISTS pairing.declaration (
 );
 
 -- Detections as used by the pairing tool
--- id is not unique as a whole : it carries across millesimes
--- (id, millesime) pair is unique
+-- cleabs is not unique as a whole : it carries across millesimes
+-- (cleabs, millesime) pair is unique. idu concatenates them
 CREATE TABLE IF NOT EXISTS pairing.detection (
-    "id_millesime" text PRIMARY KEY,
-    "id" text NOT NULL,
+    "idu" text PRIMARY KEY,
+    "cleabs" text NOT NULL,
     "millesime" int NOT NULL,
     "long" decimal(11, 8),
     "lat" decimal(11, 8),
@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS pairing.detection (
     "flottant" bool,
     "insee_com" text,
     "nom_com" text,
-    "geom" geometry(POLYGON,2154)
+    "geom" geometry(POLYGON,4326)
 );
 
 -- Pairs as created by the pairing tool
@@ -69,8 +69,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS declaration_detection_idx
 -- View used as the underlying data for public diffusion
 CREATE OR REPLACE VIEW pairing.donnees_agregees AS
     SELECT
-        "detection"."id_millesime",
-        "detection"."id",
+        "detection"."idu",
+        "detection"."cleabs",
         "detection"."millesime",
         "detection"."long",
         "detection"."lat",
@@ -108,7 +108,7 @@ CREATE OR REPLACE VIEW pairing.donnees_agregees AS
         "detection"."geom"
     FROM pairing.detection
         LEFT OUTER JOIN pairing.declaration_detection
-        ON pairing.declaration_detection.detection_id = pairing.detection.id_millesime
+        ON pairing.declaration_detection.detection_id = pairing.detection.idu
         LEFT OUTER JOIN pairing.declaration
         ON pairing.declaration.id_dossier = pairing.declaration_detection.declaration_id
 ;

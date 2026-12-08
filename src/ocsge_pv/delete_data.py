@@ -370,7 +370,7 @@ def delete_detections(db_info: dict, detections: set) -> None:
                     deleted_pairs_count = int(count_str)
 
                     cur.execute(
-                        sql.SQL("DELETE FROM {table} WHERE id_v2 IN ({id_list})").format(
+                        sql.SQL("DELETE FROM {table} WHERE idu IN ({id_list})").format(
                             table=sql.Identifier(
                                 db_info["schema"],
                                 db_info["tables"]["detections"],

@@ -343,7 +343,7 @@ def match_dec_to_det(
         linked_dec_dict = {}
         old_linked_dec_set = set()
         if det_uid_index is None:
-            det_uid_index = det_feature.GetFieldIndex("id_millesime")
+            det_uid_index = det_feature.GetFieldIndex("idu")
         det_uid = det_feature.GetFieldAsString(det_uid_index)
         det_geom = det_feature.GetGeometryRef().Clone()
         if det_geom is None or det_geom.IsEmpty():
