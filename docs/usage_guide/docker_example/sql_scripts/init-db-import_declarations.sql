@@ -40,5 +40,5 @@ CREATE TABLE IF NOT EXISTS raw_import.declaration (
     "dern_modif" timestamp (0) with time zone,
     "statut" text,
     "supprime" bool,
-    "geom" geometry(MULTIPOLYGON,2154)
+    "geom" geometry(MULTIPOLYGON,4326)
 );

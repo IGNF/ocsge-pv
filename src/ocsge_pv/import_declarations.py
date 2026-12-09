@@ -377,20 +377,50 @@ def format_feature(in_data: dict) -> dict:
                                 # Axes order: (longitude, latitude)
                                 parcel_geom.SwapXY()
                                 parcel_geom.AssignSpatialReference(SOURCE_SRS)
-                                parcel_geom = parcel_geom.MakeValid()
-                                tmp_geometry = geometry.Clone()
-                                geometry = tmp_geometry.Union(parcel_geom)
+                                if not parcel_geom.IsValid():
+                                    _admin_logger.warning(
+                                        f"Received geometry for parcel '{parcel_uid}' is not valid. The program will attempt to correct it."
+                                    )
+                                    _admin_logger.debug(
+                                        f"Corresponding parcel's WKT geometry dump: {parcel_geom.ExportToWkt()}"
+                                    )
+
+                                    corrected_geom = parcel_geom.MakeValid()
+                                    if corrected_geom.GetGeometryType() == ogr.wkbPolygon:
+                                        parcel_geom = corrected_geom.Clone()
+                                    else:
+                                        parcel_geom = corrected_geom.UnionCascaded()
                                 _admin_logger.debug(
                                     "geometry type for parcel "
-                                    + f"'{parcel_uid}': {parcel_geom.GetGeometryName()}"
+                                    + f"'{parcel_uid}' (after potential correction): {parcel_geom.GetGeometryName()}"
                                 )
+                                if parcel_geom.GetGeometryType() == ogr.wkbPolygon:
+                                    geometry.AddGeometry(parcel_geom)
+                                elif (
+                                    parcel_geom.GetGeometryType() == ogr.wkbMultiPolygon
+                                    or parcel_geom.GetGeometryType() == ogr.wkbGeometryCollection
+                                ):
+                                    for i in range(0, parcel_geom.GetGeometryCount()):
+                                        geometry_fragment = parcel_geom.GetGeometryRef(i)
+                                        if (
+                                            geometry_fragment.GetGeometryType() == ogr.wkbPolygon
+                                            and geometry_fragment.IsValid()
+                                        ):
+                                            geometry.AddGeometry(geometry_fragment)
+                                else:
+                                    _admin_logger.warning(
+                                        f"Invalid geometry type for parcel {parcel_uid}."
+                                    )
                             else:
                                 contains_raw_geometry = True
-                        tmp_geometry = geometry.Clone()
-                        geometry = ogr.ForceToMultiPolygon(tmp_geometry.MakeValid())
+                        _admin_logger.debug(
+                            "geometry type before union for dossier "
+                            + f"'{dossier_number}': {geometry.GetGeometryName()}"
+                        )
+                        final_geometry = ogr.ForceToMultiPolygon(geometry.UnionCascaded())
                         _admin_logger.debug(
                             "geometry type for dossier "
-                            + f"'{dossier_number}': {geometry.GetGeometryName()}"
+                            + f"'{dossier_number}': {final_geometry.GetGeometryName()}"
                         )
                         if len(parcels_list) == 0:
                             _user_logger.warning(
@@ -400,6 +430,14 @@ def format_feature(in_data: dict) -> dict:
                             _user_logger.warning(
                                 f"dossier '{dossier_number}' contains raw geometries"
                             )
+                        if not final_geometry.IsValid():
+                            _admin_logger.error(
+                                f"Final MultiPolygon geometry for dossier '{dossier_number}' is still not valid."
+                            )
+                            _admin_logger.debug(
+                                f"Corresponding dossier's WKT geometry dump: {final_geometry.ExportToWkt()}"
+                            )
+                            raise ValueError(f"Invalid geometry {geo_area}")
                 except (KeyError, TypeError, ValueError) as exc:
                     exc_type = str(type(exc)).replace("<class '", "").replace("'>", "")
                     message = (
@@ -417,7 +455,7 @@ def format_feature(in_data: dict) -> dict:
                 out_data["ex_date"] = False
             if len(parcels_list) > 0:
                 out_data["num_parcelles"] = ";".join(parcels_list)
-            out_data["geom"] = geometry
+            out_data["geom"] = final_geometry
         except Exception as exc:
             _user_logger.error(f"Failed reading dossier '{dossier_number}'")
             raise exc
