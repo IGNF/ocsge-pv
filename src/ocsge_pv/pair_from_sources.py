@@ -346,8 +346,6 @@ def match_dec_to_det(
             det_uid_index = det_feature.GetFieldIndex("idu")
         det_uid = det_feature.GetFieldAsString(det_uid_index)
         det_geom = det_feature.GetGeometryRef().Clone()
-        if det_geom is None or det_geom.IsEmpty():
-            raise ValueError(f"Detection '{det_uid}' has a empty or null geometry.")
         # Check for existing links with this detection
         link_layer.SetAttributeFilter(f"detection_id = '{det_uid}'")
         for link_feature in link_layer:
@@ -366,19 +364,33 @@ def match_dec_to_det(
                     "creation": datetime.fromisoformat(creation_iso),
                 }
             old_linked_dec_set.add(dec_fid)
-        # Pair this detection with intersecting declarations
-        for dec_feature in dec_layer:
-            dec_geom = dec_feature.GetGeometryRef().Clone()
-            if dec_geom is not None and not dec_geom.IsEmpty():
-                if need_swap:
-                    dec_geom.SwapXY()
-                if transform is not None:
-                    dec_geom.Transform(transform)
-                if det_geom.Intersects(dec_geom):
-                    creation_iso = dec_feature.GetField("creation").replace("/", "-")
-                    linked_dec_dict[dec_feature.GetFID()] = {
-                        "creation": datetime.fromisoformat(creation_iso),
-                    }
+        if det_geom is None:
+            _user_logger.error(f"Null geometry for detection '{det_uid}'.")
+        elif det_geom.IsEmpty():
+            _user_logger.error(f"Empty geometry for detection '{det_uid}'.")
+        elif det_geom.IsValid():
+            # Pair this detection with intersecting declarations
+            for dec_feature in dec_layer:
+                dec_geom = dec_feature.GetGeometryRef().Clone()
+                dec_fid = dec_feature.GetFID()
+                if dec_geom is None:
+                    _user_logger.error(f"Null geometry for declaration '{dec_fid}'.")
+                elif dec_geom.IsEmpty():
+                    _user_logger.error(f"Empty geometry for declaration '{dec_fid}'.")
+                elif dec_geom.IsValid():
+                    if need_swap:
+                        dec_geom.SwapXY()
+                    if transform is not None:
+                        dec_geom.Transform(transform)
+                    if det_geom.Intersects(dec_geom):
+                        creation_iso = dec_feature.GetField("creation").replace("/", "-")
+                        linked_dec_dict[dec_fid] = {
+                            "creation": datetime.fromisoformat(creation_iso),
+                        }
+                else:
+                    _user_logger.error(f"Invalid geometry for declaration '{dec_fid}'.")
+        else:
+            _user_logger.error(f"Invalid geometry for detection '{det_uid}'.")
         # Check for duplicates, and find which one will be kept
         latest_fid = None
         for dec_fid in list(linked_dec_dict):
