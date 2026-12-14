@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS pairing.detection (
     "flottant" bool,
     "insee_com" text,
     "nom_com" text,
-    "geom" geometry(POLYGON,4326)
+    "geom" geometry(MULTIPOLYGON,4326)
 );
 
 -- Pairs as created by the pairing tool
